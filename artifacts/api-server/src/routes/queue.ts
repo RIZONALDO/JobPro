@@ -95,6 +95,10 @@ router.get("/queue/board", requireAuth, async (req, res): Promise<void> => {
 
   const visible = role === "editor" ? s.rows.filter(r => r.assignedToId === me) : s.rows;
   const fol = ids.length ? await db.select({ taskId: taskFollowersTable.taskId, userId: taskFollowersTable.userId }).from(taskFollowersTable).where(inArray(taskFollowersTable.taskId, ids)) : [];
+  // texto da última alteração pedida (rodada atual), para o editor ler no card do job
+  const revIds = visible.filter(r => (r.revisionCount ?? 0) > 0).map(r => r.id);
+  const revs = revIds.length ? await db.select({ taskId: taskRevisionsTable.taskId, n: taskRevisionsTable.revisionNumber, comment: taskRevisionsTable.comment })
+    .from(taskRevisionsTable).where(inArray(taskRevisionsTable.taskId, revIds)).orderBy(desc(taskRevisionsTable.revisionNumber)) : [];
   const tasks = visible.map(r => {
     const t = s.tasks.find(x => x.id === r.id)!;
     const sent = lastEv(r.id, "sent"), blk = lastEv(r.id, "blocked");
@@ -104,6 +108,7 @@ router.get("/queue/board", requireAuth, async (req, res): Promise<void> => {
       playing: t.playing, order: r.queueOrder, hold: r.queueHold, pos: pos.get(r.id) ?? null,
       promised: t.promised, late: isLate(t, s.now), revisionCount: r.revisionCount, est: t.est,
       sentAt: sent ? toLm(sent.createdAt) : null, blockReason: blk?.text ?? null,
+      change: revs.find(v => v.taskId === r.id)?.comment ?? null,
       blocked: r.status === "paused" ? { since: blk ? toLm(blk.createdAt) : null, critical: blockRisk(t.promised, s.now).critical } : null,
     };
   });

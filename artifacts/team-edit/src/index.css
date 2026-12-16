@@ -222,3 +222,13 @@ body:has([role="dialog"][data-state="open"]) [data-chat-fab] {
 }
 .step-in { animation: stepIn .28s cubic-bezier(.2,.8,.2,1) both; }
 @media (prefers-reduced-motion: reduce) { .step-in { animation: none; } }
+
+/* Minha fila: o card do job entra deslizando; ao enviar/travar, sai para a esquerda */
+@keyframes mf-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes mf-out { to { opacity: 0; transform: translateX(-32px); } }
+.mf-in { animation: mf-in .45s cubic-bezier(.2,.8,.2,1) both; }
+.mf-out { animation: mf-out .3s ease-in both; }
+.mf-round { transition: transform .15s ease, filter .15s ease; }
+.mf-round:hover { transform: scale(1.05); filter: brightness(1.08); }
+.mf-round:active { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) { .mf-in, .mf-out { animation: none; } .mf-round, .mf-round:hover { transform: none; } }

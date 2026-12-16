@@ -22,6 +22,8 @@ export interface QTask {
   /** horas de trabalho (minutos) */
   est: number;
   revisionCount: number; sentAt: number | null; blockReason: string | null;
+  /** texto da última alteração pedida (rodada atual), ou null */
+  change: string | null;
   /** só em job travado: desde quando e se o prazo está em risco (vencido ou vence em menos de 24h) */
   blocked: { since: number | null; critical: boolean } | null;
 }
