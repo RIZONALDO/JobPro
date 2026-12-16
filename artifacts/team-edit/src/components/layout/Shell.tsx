@@ -244,7 +244,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   };
 
 
-  const navItems = NAV_ITEMS.filter(item => user && item.roles.includes(user.role));
+  // o editor vê só os jobs dele em /fila: no menu é "Minha fila"
+  const navItems = NAV_ITEMS.filter(item => user && item.roles.includes(user.role))
+    .map(item => (item.href === "/fila" && user?.role === "editor" ? { ...item, label: "Minha fila" } : item));
   const initials = user?.name.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase() ?? "?";
 
   // Auto-open group when a child route is active
