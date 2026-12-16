@@ -22,6 +22,7 @@ import JobPage       from "@/pages/job";
 import DutyPage      from "@/pages/duty";
 import FaviconDebugPage from "@/pages/favicon-debug";
 import MinhaFila from "@/pages/fila/minha-fila";
+import FilaEquipe from "@/pages/fila/equipe";
 import Filas from "@/pages/fila/filas";
 import Supervisao from "@/pages/fila/supervisao";
 
@@ -52,6 +53,7 @@ function Router() {
         <Route path="/">{user.role === "admin" ? <Redirect to="/team" /> : <Redirect to="/fila" />}</Route>
         <Route path="/dashboard">{["supervisor", "coordinator"].includes(user.role) ? <Dashboard /> : <Redirect to="/fila" />}</Route>
         <Route path="/fila/supervisao">{["admin", "supervisor"].includes(user.role) ? <Supervisao /> : <Redirect to="/fila" />}</Route>
+        <Route path="/fila/equipe"><FilaEquipe /></Route>
         <Route path="/fila">{user.role === "editor" ? <MinhaFila /> : <Filas />}</Route>
         
         <Route path="/my-tasks"><Redirect to="/fila" /></Route>

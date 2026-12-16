@@ -72,6 +72,8 @@ async function watchHeads<T>(actorId: number, fn: (s: State) => Promise<T>): Pro
 
 router.get("/queue/board", requireAuth, async (req, res): Promise<void> => {
   const me = req.session.userId!, role = req.session.userRole!;
+  // ?all=1: o editor vê a fila de todos só para leitura (sem briefing, pasta e motivos dos jobs dos outros)
+  const all = role === "editor" && req.query.all === "1";
   const s = await loadState();
 
   const users = await db.select({
@@ -80,7 +82,7 @@ router.get("/queue/board", requireAuth, async (req, res): Promise<void> => {
   // inativo só ganha fila se ainda tiver edição pendente (na fila ou em andamento)
   const assigned = new Set(s.rows.filter(r => QUEUE_STATUSES.includes(r.status)).map(r => r.assignedToId).filter(Boolean));
   const editors = users.filter(u => (u.role === "editor" && u.status === "active") || assigned.has(u.id))
-    .filter(u => role !== "editor" || u.id === me);
+    .filter(u => role !== "editor" || all || u.id === me);
   const cal = await loadCalendar(editors.map(u => u.id));
   const today = Math.floor(s.now / DAY);
 
@@ -93,7 +95,7 @@ router.get("/queue/board", requireAuth, async (req, res): Promise<void> => {
   const pos = new Map<number, number>();
   for (const u of editors) queueOf(s.tasks, u.id).forEach((t, i) => pos.set(t.id, i));
 
-  const visible = role === "editor" ? s.rows.filter(r => r.assignedToId === me) : s.rows;
+  const visible = role === "editor" && !all ? s.rows.filter(r => r.assignedToId === me) : s.rows;
   const fol = ids.length ? await db.select({ taskId: taskFollowersTable.taskId, userId: taskFollowersTable.userId }).from(taskFollowersTable).where(inArray(taskFollowersTable.taskId, ids)) : [];
   // texto da última alteração pedida (rodada atual), para o editor ler no card do job
   const revIds = visible.filter(r => (r.revisionCount ?? 0) > 0).map(r => r.id);
@@ -111,7 +113,7 @@ router.get("/queue/board", requireAuth, async (req, res): Promise<void> => {
       change: revs.find(v => v.taskId === r.id)?.comment ?? null,
       blocked: r.status === "paused" ? { since: blk ? toLm(blk.createdAt) : null, critical: blockRisk(t.promised, s.now).critical } : null,
     };
-  });
+  }).map(x => (all && x.editorId !== me ? { ...x, description: null, folderUrl: null, blockReason: null, change: null } : x));
 
   // esteira: posição de cada job em minutos de expediente a partir de agora (régua da equipe: noite, almoço,
   // domingo e feriado não ocupam espaço). O 1º vai pelo plano (`schedule` sem `live`): o card tem o tamanho das horas e

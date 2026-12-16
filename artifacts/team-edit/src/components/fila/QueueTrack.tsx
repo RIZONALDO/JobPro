@@ -194,7 +194,7 @@ export function QueueTrack({ board, me, focus: focusProp = null, plan: planProp 
                       {ed.inactive ? "inativo" : ed.offToday ?? (total ? `${fmtH(total)} na fila${me && mineH ? ` · ${fmtH(mineH)} seus` : ""}` : "fila vazia")}
                     </small>
                   </span>
-                  <QueueHistoryButton editorId={ed.id} name={ed.name} className="h-7 w-7 shrink-0" tour="historico" />
+                  {(board.role !== "editor" || ed.id === board.me) && <QueueHistoryButton editorId={ed.id} name={ed.name} className="h-7 w-7 shrink-0" tour="historico" />}
                 </div>
                 <div className={cn("relative h-[88px] border-t transition-colors group-hover/row:bg-[hsl(var(--foreground)/0.015)]", drag && over?.ed === ed.id && "bg-[hsl(var(--primary)/0.05)]")} style={{ width: W }}
                   onDragOver={e => {

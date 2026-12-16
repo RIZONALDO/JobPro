@@ -126,13 +126,13 @@ export const TONE: Record<string, string> = {
   acc: "bg-[hsl(var(--primary)/0.14)] text-[hsl(var(--primary))]",
 };
 
-/** Carrega o quadro da fila e mantém atualizado (realtime + relógio a cada 30s). */
-export function useBoard() {
+/** Carrega o quadro da fila e mantém atualizado (realtime + relógio a cada 30s). `all`: editor vê a fila de todos (só leitura). */
+export function useBoard(all = false) {
   const [board, setBoard] = useState<Board | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => {
-    apiFetch<Board>("/api/queue/board").then(b => { registerCoords(b.people); setBoard(b); setError(null); }).catch(e => setError(e.message));
-  }, []);
+    apiFetch<Board>(all ? "/api/queue/board?all=1" : "/api/queue/board").then(b => { registerCoords(b.people); setBoard(b); setError(null); }).catch(e => setError(e.message));
+  }, [all]);
   useEffect(() => { load(); const t = setInterval(load, 30_000); return () => clearInterval(t); }, [load]);
   useRealtime({ onTasksChanged: load });
   return { board, error, reload: load };
