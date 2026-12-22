@@ -86,9 +86,10 @@ function Jobs() {
   const [groupOpen, setGroupOpen] = useState<GroupBy>(p0.get("tab") === "calendario" || p0.get("group") === "prazo" ? "prazo" : saved?.groupOpen ?? "prazo");
   const [groupClosed, setGroupClosed] = useState<GroupBy>(saved?.groupClosed ?? "mes");
   const [dueDay, setDueDay] = useState<number | null>(saved?.dueDay ?? null);
+  const [strip, setStrip] = useState<boolean>(saved?.strip ?? false);
   useEffect(() => {
-    try { sessionStorage.setItem("jobs:v2", JSON.stringify({ scope, phase, flag, q, clients, editors, coords, mine, groupOpen, groupClosed, dueDay })); } catch { /* ok */ }
-  }, [scope, phase, flag, q, clients, editors, coords, mine, groupOpen, groupClosed, dueDay]);
+    try { sessionStorage.setItem("jobs:v2", JSON.stringify({ scope, phase, flag, q, clients, editors, coords, mine, groupOpen, groupClosed, dueDay, strip })); } catch { /* ok */ }
+  }, [scope, phase, flag, q, clients, editors, coords, mine, groupOpen, groupClosed, dueDay, strip]);
   const isOpenScope = scope === "aberto";
   const group = isOpenScope || scope === "rascunho" ? groupOpen : groupClosed;
   const setGroup = (g: GroupBy) => (isOpenScope || scope === "rascunho" ? setGroupOpen(g) : setGroupClosed(g));
@@ -207,20 +208,21 @@ function Jobs() {
         <HeadAction icon={Plus} label="Novo job" short="Novo" kbd="N" onClick={() => setForm({ mode: "new" })} />
       </header>
 
-      {/* escopo */}
-      <nav className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0" aria-label="Escopo">
-        <div className="flex min-w-max gap-5 border-b">
-          {([["aberto", "Em aberto"], ["rascunho", "Rascunhos"], ["entregue", "Entregues"], ["cancelado", "Cancelados"]] as [Scope, string][])
-            .filter(([k]) => k !== "rascunho" || scopeCounts.rascunho > 0 || scope === "rascunho")
-            .map(([k, l]) => (
-              <button key={k} type="button" onClick={() => changeScope(k)} aria-current={scope === k}
-                className={cn("-mb-px flex items-center gap-1.5 border-b-2 pb-2.5 pt-1 text-[14px] font-semibold transition-colors",
-                  scope === k ? "border-[hsl(var(--primary))] text-[hsl(var(--foreground))]" : "border-transparent text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]")}>
-                {l}<span className={cn("rounded-full px-1.5 text-[11px] font-bold leading-5 tabular-nums", scope === k ? "bg-[hsl(var(--primary)/0.14)] text-[hsl(var(--primary))]" : "bg-[hsl(var(--muted))]")}>{scopeCounts[k]}</span>
+      {/* escopo: segmentado */}
+      <div role="tablist" aria-label="Escopo" className="flex flex-wrap gap-1 self-start rounded-xl bg-[hsl(var(--muted))] p-1">
+        {([["aberto", "Em aberto"], ["rascunho", "Rascunhos"], ["entregue", "Entregues"], ["cancelado", "Cancelados"]] as [Scope, string][])
+          .filter(([k]) => k !== "rascunho" || scopeCounts.rascunho > 0 || scope === "rascunho")
+          .map(([k, l]) => {
+            const on = scope === k;
+            return (
+              <button key={k} type="button" role="tab" aria-selected={on} onClick={() => changeScope(k)}
+                className={cn("flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13.5px] font-semibold transition-colors",
+                  on ? "bg-[hsl(var(--card))] text-[hsl(var(--foreground))] shadow-sm" : "text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]")}>
+                {l}<span className={cn("rounded-full px-1.5 text-[11px] font-bold leading-5 tabular-nums", on ? "bg-[hsl(var(--primary)/0.14)] text-[hsl(var(--primary))]" : "bg-[hsl(var(--muted-foreground)/0.15)]")}>{scopeCounts[k]}</span>
               </button>
-            ))}
-        </div>
-      </nav>
+            );
+          })}
+      </div>
 
       {/* resumo do que está em aberto: pipeline + atenção */}
       {isOpenScope && jobs != null && (
@@ -252,12 +254,19 @@ function Jobs() {
           </button>
           {narrowed && <button type="button" onClick={clearAll} className={cn("flex h-8 shrink-0 items-center gap-1 px-2 text-xs font-semibold hover:text-[hsl(var(--foreground))]", muted)}><X className="h-3 w-3" />Limpar</button>}
           <span className="flex-1" />
+          {isOpenScope && group === "prazo" && (
+            <button type="button" onClick={() => setStrip(v => !v)} aria-pressed={strip} title="Faixa com os prazos dos próximos 14 dias"
+              className={cn("flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition-colors max-lg:hidden",
+                strip ? "border-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.12)] text-[hsl(var(--primary))]" : "border-transparent text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--accent))]")}>
+              <CalendarDays className="h-4 w-4" />Régua de prazos
+            </button>
+          )}
           <span className="max-lg:hidden"><GroupMenu value={group} choices={groupChoices} onChange={setGroup} /></span>
         </div>
       </div>
 
-      {/* régua de prazos (agrupado por prazo) */}
-      {isOpenScope && group === "prazo" && jobs != null && (
+      {/* régua de prazos (agrupado por prazo, ligada pelo botão) */}
+      {isOpenScope && group === "prazo" && strip && jobs != null && (
         <DueStrip jobs={scoped.filter(j => (!phase || stageOf(j.status).k === phase) && (!flag || flagsOf(j).includes(flag)))} now={now} value={dueDay} onChange={setDueDay}
           onNew={d => setForm({ mode: "new", due: d })} />
       )}
@@ -307,46 +316,46 @@ function Overview({ total, phaseCounts, phase, setPhase, flagCounts, flag, setFl
 }) {
   const attention = FLAGS.filter(f => flagCounts[f.k] > 0 || flag === f.k);
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border bg-[hsl(var(--card))] p-3.5 sm:p-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[13px]"><b className="text-[22px] font-bold tabular-nums leading-none">{total}</b> <span className={muted}>job{total === 1 ? "" : "s"} em aberto</span></p>
-      </div>
-      {total > 0 && (
-        <div className="flex h-2.5 overflow-hidden rounded-full bg-[hsl(var(--muted))]" role="img" aria-label="Jobs por fase">
-          {OPEN.map(k => phaseCounts[k] ? (
-            <span key={k} title={`${STAGES.find(s => s.k === k)?.label}: ${phaseCounts[k]}`} className={cn("h-full transition-[opacity,flex-grow] duration-300", phase && phase !== k && "opacity-25")}
-              style={{ flexGrow: phaseCounts[k], background: STAGE_COLOR[k] }} />
-          ) : null)}
+    <section className="flex flex-wrap gap-3">
+      {/* pipeline: número grande, barra e legenda das fases (clica para filtrar) */}
+      <div className="flex min-w-[320px] flex-[2.1] flex-col gap-4 rounded-2xl border bg-[hsl(var(--card))] p-4 sm:p-5">
+        <div className="flex items-baseline gap-2.5">
+          <b className="text-[32px] font-bold leading-none tabular-nums">{total}</b>
+          <span className={cn("text-[11px] font-semibold uppercase tracking-wider", muted)}>jobs em aberto</span>
         </div>
-      )}
-      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-        {OPEN.map(k => {
-          const s = STAGES.find(x => x.k === k)!, on = phase === k;
-          return (
-            <button key={k} type="button" onClick={() => setPhase(on ? null : k)} aria-pressed={on} title={s.hint}
-              className={cn("flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors",
-                on ? "border-[hsl(var(--primary)/0.6)] bg-[hsl(var(--primary)/0.08)]" : "border-transparent hover:bg-[hsl(var(--accent))]")}>
-              <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: STAGE_COLOR[k] }} />
-              <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{s.label}</span>
-              <b className="text-[14px] tabular-nums">{phaseCounts[k] ?? 0}</b>
-            </button>
-          );
-        })}
-      </div>
-      {attention.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 border-t pt-3">
-          <span className={cn("mr-1 text-xs font-semibold", muted)}>Precisa de atenção</span>
-          {attention.map(f => {
-            const on = flag === f.k, I = f.icon;
+        {total > 0 && (
+          <div className="flex h-2.5 overflow-hidden rounded-full bg-[hsl(var(--muted))]" role="img" aria-label="Jobs por fase">
+            {OPEN.map(k => phaseCounts[k] ? (
+              <span key={k} title={`${STAGES.find(s => s.k === k)?.label}: ${phaseCounts[k]}`} className={cn("h-full transition-[opacity,flex-grow] duration-300", phase && phase !== k && "opacity-25")}
+                style={{ flexGrow: phaseCounts[k], background: STAGE_COLOR[k] }} />
+            ) : null)}
+          </div>
+        )}
+        <div className="flex flex-wrap gap-x-5 gap-y-2.5">
+          {OPEN.map(k => {
+            const s = STAGES.find(x => x.k === k)!, on = phase === k;
             return (
-              <button key={f.k} type="button" onClick={() => setFlag(f.k)} aria-pressed={on} title={f.hint}
-                className={cn("flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors", on ? FLAG_TONE[f.tone].on : "hover:bg-[hsl(var(--accent))]")}>
-                <I className={cn("h-3.5 w-3.5", !on && FLAG_TONE[f.tone].icon)} /><span className="tabular-nums">{flagCounts[f.k]}</span>{f.label}{on && <X className="h-3 w-3" />}
+              <button key={k} type="button" onClick={() => setPhase(on ? null : k)} aria-pressed={on} title={s.hint}
+                className={cn("inline-flex items-center gap-2 text-[13px] font-medium transition-opacity", phase && !on && "opacity-45 hover:opacity-80")}>
+                <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: STAGE_COLOR[k] }} />
+                <span className={muted}>{s.label}</span><b className="tabular-nums">{phaseCounts[k] ?? 0}</b>
               </button>
             );
           })}
         </div>
-      )}
+      </div>
+      {/* o que precisa de atenção: um cartão por alerta, número em destaque */}
+      {attention.map(f => {
+        const on = flag === f.k, T = FLAG_TONE[f.tone];
+        return (
+          <button key={f.k} type="button" onClick={() => setFlag(f.k)} aria-pressed={on} title={f.hint}
+            className={cn("flex min-w-[148px] flex-1 flex-col gap-2 rounded-2xl border p-4 text-left transition-colors sm:p-5",
+              on ? T.on : "bg-[hsl(var(--card))] hover:border-[hsl(var(--foreground)/0.18)]")}>
+            <b className={cn("text-[32px] font-bold leading-none tabular-nums", !on && T.icon)}>{flagCounts[f.k]}</b>
+            <span className="text-[12.5px] font-semibold leading-tight">{f.label}</span>
+          </button>
+        );
+      })}
     </section>
   );
 }
