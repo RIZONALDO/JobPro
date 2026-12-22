@@ -14,7 +14,7 @@ import { EstInput } from "@/components/fila/job-shared";
 
 /** Prévia de cada editor: com estas horas, o job entra no fim da fila e é entregue quando. */
 interface Plan {
-  editorId: number; count: number; late: number; offToday: string | null;
+  editorId: number; count: number; late: number; offToday: string | null; absent: string | null;
   pos: number; start: number; due: number;
 }
 interface UserLite { id: number; name: string; role: string; avatarUrl?: string | null; status?: string; absence?: { label: string } | null }
@@ -137,8 +137,9 @@ export function JobForm({ open, onOpenChange, onSaved, taskId, mode = taskId ? "
   const heading = mode === "move" ? `Passar para outro editor${task ? `: ${task.title}` : ""}` : taskId ? (isDraft ? "Rascunho" : "Editar job") : "Novo job";
   // quem entrega mais cedo primeiro (fora hoje vai para o fim)
   const sorted = useMemo(() => (plans ?? []).filter(p => mode !== "move" || p.editorId !== task?.assignedToId).slice()
-    .sort((a, b) => Number(!!a.offToday) - Number(!!b.offToday) || a.due - b.due), [plans, mode, task]);
-  const best = sorted[0]?.editorId;
+    .sort((a, b) => Number(!!(a.absent || a.offToday)) - Number(!!(b.absent || b.offToday)) || a.due - b.due), [plans, mode, task]);
+  // "mais cedo" só entre quem pode receber agora (quem está de férias/folga não entra)
+  const best = sorted.find(p => !p.absent && !p.offToday)?.editorId;
 
   // job novo: uma pergunta por vez (os passos já respondidos viram um resumo clicável)
   const wizard = mode === "new" && !taskId;
@@ -312,7 +313,7 @@ function PlanCard({ p, best, user, busy, onPick }: {
   return (
     <div className={cn("flex min-w-0 flex-col gap-2 rounded-xl border bg-[hsl(var(--background))] p-3", best && "border-emerald-500/50")}>
       <div className="flex items-center justify-between gap-2">
-        <span className="flex min-w-0 items-center gap-2"><AvatarDisplay name={user?.name ?? "?"} avatarUrl={user?.avatarUrl ?? null} size={26} /><b className="truncate text-sm">{user?.name ?? `#${p.editorId}`}</b>{(p.offToday ?? user?.absence?.label) && <Chip tone="warn">{p.offToday ?? user?.absence?.label}</Chip>}</span>
+        <span className="flex min-w-0 items-center gap-2"><AvatarDisplay name={user?.name ?? "?"} avatarUrl={user?.avatarUrl ?? null} size={26} /><b className="truncate text-sm">{user?.name ?? `#${p.editorId}`}</b>{(p.absent ?? p.offToday ?? user?.absence?.label) && <Chip tone="warn">{p.absent ?? p.offToday ?? user?.absence?.label}</Chip>}</span>
         <span className="text-xs text-[hsl(var(--muted-foreground))]">{p.count ? `${p.count} job${p.count > 1 ? "s" : ""} na fila` : "fila vazia"}{p.late > 0 && <span className="text-rose-500"> · {p.late} atrasado{p.late > 1 ? "s" : ""}</span>}</span>
       </div>
       <span className="text-xs">
@@ -320,7 +321,9 @@ function PlanCard({ p, best, user, busy, onPick }: {
         <span className="text-[hsl(var(--muted-foreground))]">{p.count ? ` · começa ${fmt(p.start)}` : " · começa agora"}</span>
       </span>
       <span className="text-sm">Entrega: <b className={best ? "text-emerald-600 dark:text-emerald-400" : ""}>{fmt(p.due)}</b>{best && <span className="text-xs text-emerald-600 dark:text-emerald-400"> · mais cedo</span>}</span>
-      <div><Btn v={best ? "pri" : "def"} size="sm" disabled={busy} onClick={onPick}>Colocar na fila de {first}</Btn></div>
+      <div>{p.absent
+        ? <span className="text-xs text-amber-600 dark:text-amber-400">Em {p.absent.toLowerCase()} — não pode receber jobs agora.</span>
+        : <Btn v={best ? "pri" : "def"} size="sm" disabled={busy} onClick={onPick}>Colocar na fila de {first}</Btn>}</div>
     </div>
   );
 }

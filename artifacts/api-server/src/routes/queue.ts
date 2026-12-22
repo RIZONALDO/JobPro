@@ -8,7 +8,7 @@ import { notify, notifyFollowers } from "../lib/notify.js";
 import { broadcastTaskChange } from "../lib/broadcast.js";
 import { createFeedItem } from "../lib/feed.js";
 import {
-  type QTask, type State, type TaskRow, QUEUE_STATUSES, loadState, loadCalendar, queueOf, isLate, frontPos, orderAt, blockRisk,
+  type QTask, type State, type TaskRow, QUEUE_STATUSES, loadState, loadCalendar, absentLabel, queueOf, isLate, frontPos, orderAt, blockRisk,
   schedule, recalcDues, newDues, inQueue, changedQueues, stampHeads, userNames, logEvent, invalidateHolidays,
 } from "../lib/queue.js";
 import { DAY, dayOff, dayKey, toLm, fmtLm, fmtH, workBetween } from "../lib/workcal.js";
@@ -495,6 +495,7 @@ router.post("/queue/plan", requireCoordinator, async (req, res): Promise<void> =
     const g = plan.get(-1)!;
     return {
       editorId: ed, offToday: dayOff(cal, today, ed) && !dayOff(cal, today) ? dayOff(cal, today, ed) : null,
+      absent: absentLabel(cal, ed, today),
       count: q0.length, late: q0.filter(t => isLate(t, s.now)).length,
       pos: q0.length + 1, endsAt: q0.length ? g.start : null, start: g.start, due: g.due,
     };
@@ -544,6 +545,10 @@ export async function placeTask(
     if (!editorId) return { status: 400, body: { error: "Escolha o editor" } };
     if (!(r.estMinutes > 0)) return { status: 400, body: { error: "Informe as horas de trabalho do job" } };
     const edName = names.get(editorId)?.name ?? "o editor";
+    if (prevEditor !== editorId) {
+      const absLabel = absentLabel(await loadCalendar([editorId]), editorId, Math.floor(s.now / DAY));
+      if (absLabel) return { status: 400, body: { error: `${edName} está em ${absLabel.toLowerCase()} e não pode receber jobs agora.` } };
+    }
     const q0 = queueOf(s.tasks, editorId).filter(t => t.id !== r.id);
     const keepPlaying = prevEditor === editorId && !!r.playingSince;
     const min = q0[0]?.playing ? 1 : 0;
@@ -674,7 +679,8 @@ router.post("/queue/handoff/:userId/preview", requireSupervisor, async (req, res
 
   // simula tudo junto: a fila da pessoa começa vazia e cada job vai para o destino escolhido/sugerido
   const count = new Map(eds.map(ed => [ed, queueOf(s.tasks, ed).length]));
-  const lightest = () => [...eds].sort((a, b) => count.get(a)! - count.get(b)!)[0] ?? null;
+  const absentEds = new Set(eds.filter(ed => absentLabel(cal, ed, today)));
+  const lightest = () => eds.filter(ed => !absentEds.has(ed)).sort((a, b) => count.get(a)! - count.get(b)!)[0] ?? null;
   const isQ = (r: TaskRow) => QUEUE_STATUSES.includes(r.status);
   const ord = [...editing].sort((a, b) => Number(isQ(b)) - Number(isQ(a)) || (a.dueDate ? +a.dueDate : Infinity) - (b.dueDate ? +b.dueDate : Infinity));
   const items = ord.map(r => {

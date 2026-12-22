@@ -111,6 +111,12 @@ let holidayCache: { at: number; map: Map<string, string> } | null = null;
 export function invalidateHolidays() { holidayCache = null; }
 
 /** Feriados e ausências: o expediente de cada editor (horas de trabalho, quem está fora hoje, avisos do cron). */
+/** Rótulo da ausência do editor que cobre o dia (férias/folga…), ou null. Direto no mapa: não depende de domingo/feriado. */
+export function absentLabel(cal: Calendar, editorId: number, day: number): string | null {
+  const key = dayKey(day);
+  return (cal.absences.get(editorId) ?? []).find(a => a.start <= key && a.end >= key)?.label ?? null;
+}
+
 export async function loadCalendar(editorIds?: number[]): Promise<Calendar> {
   if (!holidayCache || Date.now() - holidayCache.at > 60_000) {
     const rows = await db.select().from(holidaysTable);
